@@ -8,12 +8,41 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+model Product {
+  @@map("products")
+  id          String    @id @default(cuid())
+  name        String    @db.VarChar(255)
+  description String?   @db.VarChar(1000)
+  price       Decimal   @db.Decimal(12, 2)
+  reviews     Review[]
+  summaries   Summary[]
+}
+
 model Review {
+  @@map("reviews")
   id        String   @id @default(cuid())
-  author    String?
-  rating    Int?
-  content   String
+  author    String?  @db.VarChar(255)
+  rating    Int?     @db.SmallInt
+  content   String   @db.Text
   summary   String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId])
+  @@index([createdAt])
+}
+
+model Summary {
+  @@map("summaries")
+  id          Int      @id @default(autoincrement())
+  productId   String   @unique
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  content     String
+  generatedAt DateTime @default(now())
+  expiresAt   DateTime
+
+  @@index([generatedAt])
 }
