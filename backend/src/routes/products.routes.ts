@@ -2,6 +2,7 @@ import { Router } from "express";
 import { listProducts, getProductById } from "../controllers/product.controller";
 import {
   createReview,
+  createSummaryForProductReviews,
   listReviewsByProduct,
 } from "../controllers/review.controller";
 import { getSummaryByProduct } from "../controllers/summary.controller";
@@ -49,3 +50,10 @@ productsRouter.get(
   validate(productIdParamSchema, "params"),
   getProductById,
 );
+
+
+productsRouter.post(
+  "/:productId/reviews/summarize", 
+  createSummaryForProductReviews
+
+)

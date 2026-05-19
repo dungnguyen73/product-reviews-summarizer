@@ -25,4 +25,18 @@ export const reviewService = {
       ...input,
     });
   },
+
+  async createSummaryForProductReviews(productId: string): Promise<string> {
+    await productService.ensureExists(productId);
+    // const reviews = await reviewRepository.findByProductId(productId);
+    const listOfLast10Reviews = await reviewRepository.findByProductId(productId, {
+      limit: 10,
+      offset: 0,
+    });
+
+    // TODO: call LLM to summarize the reviews
+    
+    return "";
+  }
 };
+

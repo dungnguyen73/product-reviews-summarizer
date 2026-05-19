@@ -52,3 +52,18 @@ export async function getReviewById(
     next(error);
   }
 }
+
+
+export async function createSummaryForProductReviews(
+  _req: Request,
+  res: Response<ApiSuccessResponse<unknown>>,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const { productId } = getValidated<ProductIdNestedParam>(res, "params");
+    const summary = await reviewService.createSummaryForProductReviews(productId);
+    res.status(200).json({ success: true, data: summary });
+  } catch (error) {
+    next(error);
+  }
+}
