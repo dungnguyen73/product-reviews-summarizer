@@ -61,7 +61,8 @@ export async function createSummaryForProductReviews(
 ): Promise<void> {
   try {
     const { productId } = getValidated<ProductIdNestedParam>(res, "params");
-    const summary = await reviewService.createSummaryForProductReviews(productId);
+    const { content } = _req.body as { content?: string };
+    const summary = await reviewService.createSummaryForProductReviews(productId, content);
     res.status(200).json({ success: true, data: summary });
   } catch (error) {
     next(error);

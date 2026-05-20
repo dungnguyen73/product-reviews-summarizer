@@ -7,6 +7,10 @@ import { ProductDetailHero } from './components/ProductDetailHero';
 import { AISummaryCard } from './components/AISummaryCard';
 import { ReviewItemCard } from './components/ReviewItemCard';
 import { ReviewForm } from './components/ReviewForm';
+import { pipeline, env } from '@xenova/transformers';
+
+// Disable local model searches to prevent console 404 warnings
+env.allowLocalModels = false;
 
 function App() {
   // Navigation state
@@ -22,6 +26,7 @@ function App() {
   const [isLoadingProducts, setIsLoadingProducts] = useState<boolean>(true);
   const [isLoadingDetails, setIsLoadingDetails] = useState<boolean>(false);
   const [isGeneratingSummary, setIsGeneratingSummary] = useState<boolean>(false);
+  const [generationProgress, setGenerationProgress] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Review Form states
@@ -134,23 +139,111 @@ function App() {
     if (!activeProductId) return;
     setIsGeneratingSummary(true);
     setErrorMessage(null);
+    setGenerationProgress('Connecting to reviews feed...');
 
     try {
-      const response = await fetch(`/api/products/${activeProductId}/reviews/summarize`, {
-        method: 'POST',
-      });
-      const result = await response.json();
-      if (result.success) {
-        setSummary(result.data);
-        setShowRegenerateHint(false);
-      } else {
-        setErrorMessage(result.error || 'Failed to synthesize summary.');
+      // 1. Fetch latest up-to-date reviews for summarization
+      const reviewRes = await fetch(`/api/products/${activeProductId}/reviews?limit=10&offset=0`);
+      const reviewData = await reviewRes.json();
+      if (!reviewData.success) {
+        throw new Error(reviewData.error || 'Failed to load reviews for analysis.');
       }
-    } catch (err) {
+      
+      const reviewsToAnalyze: Review[] = reviewData.data;
+      if (reviewsToAnalyze.length === 0) {
+        throw new Error('No reviews are available to summarize.');
+      }
+
+      // 2. Aggregate review content to summarize
+      const reviewsText = reviewsToAnalyze
+        .map((r) => `[Rating: ${r.rating || 0}/5] ${r.content}`)
+        .join('\n\n');
+
+      // 3. Initialize/Load pipeline with progressive progress callback
+      setGenerationProgress('Initializing AI model framework...');
+      const summarizer = await pipeline('summarization', 'Xenova/distilbart-cnn-6-6', {
+        progress_callback: (data: any) => {
+          if (data.status === 'downloading') {
+            const pct = data.progress ? data.progress.toFixed(1) : '0';
+            setGenerationProgress(`Downloading AI weights (${pct}%)...`);
+          } else if (data.status === 'progress') {
+            const pct = data.progress ? data.progress.toFixed(1) : '0';
+            setGenerationProgress(`Loading AI model: ${pct}%`);
+          } else if (data.status === 'done') {
+            setGenerationProgress(`Unpacking weights...`);
+          } else if (data.status === 'ready') {
+            setGenerationProgress('Model loaded. Running edge inference...');
+          }
+        }
+      });
+
+      // 4. Execute summarization in-browser
+      setGenerationProgress('🧠 AI is reading and synthesizing your customer reviews...');
+      const output = (await summarizer(reviewsText, {
+        max_new_tokens: 120,
+        min_new_tokens: 35,
+      })) as any;
+      const rawSummaryText = output[0].summary_text;
+
+      // 5. Structure summary into beautiful Markdown template matching backend
+      const avgRating = reviewsToAnalyze.reduce((sum, r) => sum + (r.rating || 0), 0) / reviewsToAnalyze.length;
+      const sentiment = avgRating >= 4.5 ? 'Very Positive' : avgRating >= 3.5 ? 'Positive' : avgRating >= 2.5 ? 'Mixed' : 'Negative';
+
+      const positiveReviews = reviewsToAnalyze.filter((r) => (r.rating || 0) >= 4);
+      const criticalReviews = reviewsToAnalyze.filter((r) => (r.rating || 0) <= 3);
+
+      const positivePoints: string[] = [];
+      const negativePoints: string[] = [];
+
+      positiveReviews.slice(0, 3).forEach((r) => {
+        const clean = r.content.trim();
+        if (clean) positivePoints.push(clean);
+      });
+      criticalReviews.slice(0, 3).forEach((r) => {
+        const clean = r.content.trim();
+        if (clean) negativePoints.push(clean);
+      });
+
+      if (positivePoints.length === 0) {
+        positivePoints.push('Customers general feedback is warm and supportive.');
+      }
+      if (negativePoints.length === 0) {
+        negativePoints.push('No notable negative points. Customer satisfaction is exceptionally high!');
+      }
+
+      const formattedMarkdown = `### ✨ AI Review Summary (${sentiment})
+Based on an analysis of the last **${reviewsToAnalyze.length} reviews** (Average Customer Rating: **${avgRating.toFixed(1)} / 5.0**):
+
+#### 🟢 What Customers Love
+${positivePoints.map((p) => `- ${p}`).join('\n')}
+
+#### 🔴 What Customers Dislike
+${negativePoints.map((p) => `- ${p}`).join('\n')}
+
+#### 💡 The AI Verdict
+${rawSummaryText}`;
+
+      // 6. Post the generated markdown summary to the backend for permanent DB persistence
+      setGenerationProgress('Persisting AI summary in Neon database...');
+      const saveResponse = await fetch(`/api/products/${activeProductId}/reviews/summarize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: formattedMarkdown }),
+      });
+      const saveResult = await saveResponse.json();
+      if (!saveResult.success) {
+        throw new Error(saveResult.error || 'Failed to persist summary.');
+      }
+
+      // 7. Update React state
+      setSummary(saveResult.data);
+      setShowRegenerateHint(false);
+    } catch (err: any) {
       console.error(err);
-      setErrorMessage('Communication error generating AI synthesis.');
+      setErrorMessage(err.message || 'Error occurred during browser-based AI summarization.');
     } finally {
       setIsGeneratingSummary(false);
+      setGenerationProgress('');
     }
   };
 
@@ -265,6 +358,7 @@ function App() {
                   <AISummaryCard
                     summary={summary}
                     isGenerating={isGeneratingSummary}
+                    generationProgress={generationProgress}
                     onGenerate={handleGenerateSummary}
                     formatDate={formatDate}
                   />
