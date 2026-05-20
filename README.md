@@ -6,6 +6,12 @@ A professional AI-powered monorepo application that aggregates, manages, and lev
 
 ## 🛠️ Tech Stack & Key Technologies
 
+### **Edge AI Summarization Flow:**
+
+Review summarization is executed directly inside the user's browser using ONNX runtime, then permanently cached in the backend PostgreSQL database:
+
+![Edge AI Diagram](./frontend/public/diagram.png)
+
 ### **Monorepo Management**
 
 - **NPM Workspaces**: Centralized dependency management and easy orchestration of multiple packages (`frontend` and `backend`).
@@ -93,6 +99,9 @@ flowchart TB
 3. **Controllers Layer**: Extracts validated parameters, interacts with the Service Layer, maps response wrappers, and delegates errors to global express error handlers using `next(error)`.
 4. **Services Layer**: Core Business Logic. This is where validations occur (e.g., product exists check, rating range 1-5 validation, LLM summarization triggering, and summary expiry caching logic).
 5. **Repositories Layer**: Data Access Layer. Implements selective Prisma query actions, preventing N+1 problems and selecting only required fields.
+
+
+
 
 ---
 
