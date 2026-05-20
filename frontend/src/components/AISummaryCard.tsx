@@ -11,14 +11,14 @@ interface AISummaryCardProps {
 function parseMarkdownToHtml(markdown: string): string {
   // Convert headers
   let html = markdown;
-  
+
   // Headers (Order matters: start with h3 then h4)
   html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
   html = html.replace(/^#### (.*$)/gim, '<h4>$1</h4>');
-  
+
   // Bold
   html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
-  
+
   // Split lines to handle lists and paragraphs
   const lines = html.split('\n');
   let inList = false;
@@ -48,20 +48,20 @@ function parseMarkdownToHtml(markdown: string): string {
       return trimmed;
     }
   });
-  
+
   if (inList) {
     processedLines.push('</ul>');
   }
-  
+
   return processedLines.filter(line => line !== '').join('\n');
 }
 
-export function AISummaryCard({ 
-  summary, 
-  isGenerating, 
-  generationProgress, 
-  onGenerate, 
-  formatDate 
+export function AISummaryCard({
+  summary,
+  isGenerating,
+  generationProgress,
+  onGenerate,
+  formatDate
 }: AISummaryCardProps) {
   return (
     <div className="ai-summary-card">
@@ -88,7 +88,7 @@ export function AISummaryCard({
           <div className="summary-footer" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.5rem', borderTop: '1px solid var(--border)', paddingTop: '1rem' }}>
             <span className="summary-meta">Generated: {formatDate(summary.generatedAt)}</span>
             <button className="btn btn-secondary" onClick={onGenerate}>
-              🔄 Recalculate Summary
+              🔄 Regenerate Summary
             </button>
           </div>
         </div>

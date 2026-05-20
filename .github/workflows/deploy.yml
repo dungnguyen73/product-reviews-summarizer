@@ -1,0 +1,48 @@
+name: Build and Deploy to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    concurrency: ci-${{ github.ref }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository 🛎️
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 ⚙️
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install dependencies 📦
+        run: npm ci
+
+      - name: Build frontend React app 🚀
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL || 'https://review-summarizer-api.onrender.com' }}
+        run: npm run build --workspace=frontend
+
+      - name: Assemble combined deployment folder 📁
+        run: |
+          mkdir -p deploy-dist
+          cp -r frontend/dist/* deploy-dist/
+          mkdir -p deploy-dist/docs
+          cp -r backend/docs/* deploy-dist/docs/
+
+      - name: Deploy to GitHub Pages 🚀
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./deploy-dist
+          publish_branch: gh-pages
+          commit_message: "deploy: publish frontend and swagger docs to gh-pages [skip ci]"

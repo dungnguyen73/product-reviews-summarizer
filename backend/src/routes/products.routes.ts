@@ -53,7 +53,7 @@ productsRouter.get(
 
 
 productsRouter.post(
-  "/:productId/reviews/summarize", 
+  "/:productId/reviews/summarize",
+  validate(productIdNestedParamSchema, "params"),
   createSummaryForProductReviews
-
-)
+);

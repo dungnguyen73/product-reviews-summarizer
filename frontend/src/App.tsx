@@ -8,6 +8,7 @@ import { AISummaryCard } from './components/AISummaryCard';
 import { ReviewItemCard } from './components/ReviewItemCard';
 import { ReviewForm } from './components/ReviewForm';
 import { pipeline, env } from '@xenova/transformers';
+import { getApiUrl } from './apiConfig';
 
 // Disable local model searches to prevent console 404 warnings
 env.allowLocalModels = false;
@@ -50,7 +51,7 @@ function App() {
     setIsLoadingProducts(true);
     setErrorMessage(null);
     try {
-      const response = await fetch('/api/products?limit=50&offset=0');
+      const response = await fetch(getApiUrl('/api/products?limit=50&offset=0'));
       const result = await response.json();
       if (result.success) {
         setProducts(result.data);
@@ -79,7 +80,7 @@ function App() {
 
     try {
       // 1. Fetch Product Metadata
-      const prodRes = await fetch(`/api/products/${productId}`);
+      const prodRes = await fetch(getApiUrl(`/api/products/${productId}`));
       const prodData = await prodRes.json();
       if (!prodData.success) throw new Error(prodData.error || 'Failed to load product details');
       setProductDetail(prodData.data);
@@ -89,7 +90,7 @@ function App() {
       setTotalReviewCount(dashboardProd?.reviewCount || 0);
 
       // 2. Fetch First Chunk of Reviews (Limit 5)
-      const reviewRes = await fetch(`/api/products/${productId}/reviews?limit=5&offset=0`);
+      const reviewRes = await fetch(getApiUrl(`/api/products/${productId}/reviews?limit=5&offset=0`));
       const reviewData = await reviewRes.json();
       if (reviewData.success) {
         setReviews(reviewData.data);
@@ -100,7 +101,7 @@ function App() {
       }
 
       // 3. Fetch Valid Summary (handles 404 silently)
-      const summaryRes = await fetch(`/api/products/${productId}/summary`);
+      const summaryRes = await fetch(getApiUrl(`/api/products/${productId}/summary`));
       if (summaryRes.ok) {
         const summaryData = await summaryRes.json();
         if (summaryData.success) {
@@ -120,7 +121,7 @@ function App() {
     if (!activeProductId || !hasMoreReviews) return;
 
     try {
-      const response = await fetch(`/api/products/${activeProductId}/reviews?limit=5&offset=${reviewOffset}`);
+      const response = await fetch(getApiUrl(`/api/products/${activeProductId}/reviews?limit=5&offset=${reviewOffset}`));
       const result = await response.json();
       if (result.success) {
         setReviews(prev => [...prev, ...result.data]);
@@ -143,7 +144,7 @@ function App() {
 
     try {
       // 1. Fetch latest up-to-date reviews for summarization
-      const reviewRes = await fetch(`/api/products/${activeProductId}/reviews?limit=10&offset=0`);
+      const reviewRes = await fetch(getApiUrl(`/api/products/${activeProductId}/reviews?limit=10&offset=0`));
       const reviewData = await reviewRes.json();
       if (!reviewData.success) {
         throw new Error(reviewData.error || 'Failed to load reviews for analysis.');
@@ -225,7 +226,7 @@ ${rawSummaryText}`;
 
       // 6. Post the generated markdown summary to the backend for permanent DB persistence
       setGenerationProgress('Persisting AI summary in Neon database...');
-      const saveResponse = await fetch(`/api/products/${activeProductId}/reviews/summarize`, {
+      const saveResponse = await fetch(getApiUrl(`/api/products/${activeProductId}/reviews/summarize`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content: formattedMarkdown }),
@@ -256,7 +257,7 @@ ${rawSummaryText}`;
     setErrorMessage(null);
 
     try {
-      const response = await fetch(`/api/products/${activeProductId}/reviews`, {
+      const response = await fetch(getApiUrl(`/api/products/${activeProductId}/reviews`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
